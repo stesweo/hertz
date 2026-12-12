@@ -76,7 +76,7 @@ object PlaylistCollage {
     /** The heart cover that Liked Songs wears, copied out of the app once. */
     fun likedCover(): String? {
         val context = app ?: return null
-        val file = File(context.filesDir, "liked_cover_v1.jpg")
+        val file = File(context.filesDir, "liked_cover_v2.jpg")
         if (!file.isFile || file.length() == 0L) {
             runCatching {
                 context.assets.open("liked_cover.jpg").use { input -> file.outputStream().use { input.copyTo(it) } }
@@ -90,7 +90,7 @@ object PlaylistCollage {
         version.intValue // subscribe
         val first = songs.firstNotNullOfOrNull { it.thumbnailUrl?.takeIf(String::isNotBlank) }
         val urls = picks[browseId].orEmpty()
-        if (urls.isEmpty()) return first
+        if (urls.isEmpty()) return if (browseId == "local:offline:liked") (likedCover() ?: first) else first
         if (urls.size == 1) return urls[0]
         val key = sha(urls.joinToString("|"))
         ready[key]?.let { return it }
