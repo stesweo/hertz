@@ -4117,9 +4117,6 @@ private fun BitChordApp(
                                             AppRoute.LibraryShowAll(HomeShelf(YtMusicRepository.PLAYLISTS_SHELF, devicePlaylistItems)),
                                         )
                                     },
-                                    LibrarySection("sudoku", androidx.compose.material.icons.Icons.Rounded.GridView) {
-                                        com.music.bitchord.ui.games.SudokuHost.open.value = true
-                                    },
                                 ),
                                 extraContent = {
                                     libraryLocalMusicItems(
@@ -4499,6 +4496,16 @@ private fun BitChordApp(
                             // opens, where it would only lead back to itself.
                             if (route != AppRoute.Downloads) {
                                 TopBarDownloadButton(onClick = { navigator.push(AppRoute.Downloads) })
+                            }
+                            // The sudoku game lives up here on the Library tab, left of the profile.
+                            if (route == null && detail == null && selectedTab == TAB_LIBRARY) {
+                                IconButton(onClick = { com.music.bitchord.ui.games.SudokuHost.open.value = true }) {
+                                    Icon(
+                                        androidx.compose.material.icons.Icons.Rounded.GridView,
+                                        contentDescription = "sudoku",
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
                             }
                             // Not on a release page, whose pill already carries
                             // three of its own controls — Apple Music leaves the
