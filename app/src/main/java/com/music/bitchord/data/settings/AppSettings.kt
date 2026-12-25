@@ -1,5 +1,6 @@
 package com.music.bitchord.data.settings
 
+import com.music.bitchord.ui.haptics.HapticsSettings
 import com.music.bitchord.data.webdav.update
 import com.music.bitchord.ui.components.VideoThumbnails
 import android.content.Context
@@ -444,6 +445,18 @@ object AppSettings {
 
     /** Keep playing similar music once the queue runs out. */
     val autoplay = MutableStateFlow(true)
+
+    /** Resume playback when a Bluetooth audio device connects. */
+    val autoPlayOnBluetoothConnection = MutableStateFlow(false)
+
+    /** Keep the screen awake while Now Playing is open. */
+    val keepScreenOn = MutableStateFlow(false)
+
+    /** Hides the drag handle at the top of the main player; dragging down still closes it. */
+    val hidePlayerHandle = MutableStateFlow(false)
+
+    /** The app's own haptic switch; the system touch-feedback switch has to be on too. */
+    val hapticFeedbackEnabled = MutableStateFlow(true)
 
     /** Whether the queue is held in shuffled order (Mix button). */
     val shuffleEnabled = MutableStateFlow(false)
@@ -1124,6 +1137,11 @@ object AppSettings {
             ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
         }.getOrDefault(ThemeMode.DARK)
         autoplay.value = prefs.getBoolean(KEY_AUTOPLAY, true)
+        autoPlayOnBluetoothConnection.value = prefs.getBoolean(KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION, false)
+        keepScreenOn.value = prefs.getBoolean(KEY_KEEP_SCREEN_ON, false)
+        hidePlayerHandle.value = prefs.getBoolean(KEY_HIDE_PLAYER_HANDLE, false)
+        hapticFeedbackEnabled.value = prefs.getBoolean(KEY_HAPTIC_FEEDBACK, true)
+        HapticsSettings.enabled = hapticFeedbackEnabled.value
         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
         repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
         showNerdStats.value = prefs.getBoolean(KEY_NERD_STATS, true)
@@ -1363,6 +1381,27 @@ object AppSettings {
     fun setAutoplay(value: Boolean) {
         autoplay.value = value
         prefs.edit().putBoolean(KEY_AUTOPLAY, value).apply()
+    }
+
+    fun setAutoPlayOnBluetoothConnection(value: Boolean) {
+        autoPlayOnBluetoothConnection.value = value
+        prefs.edit().putBoolean(KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION, value).apply()
+    }
+
+    fun setKeepScreenOn(value: Boolean) {
+        keepScreenOn.value = value
+        prefs.edit().putBoolean(KEY_KEEP_SCREEN_ON, value).apply()
+    }
+
+    fun setHidePlayerHandle(value: Boolean) {
+        hidePlayerHandle.value = value
+        prefs.edit().putBoolean(KEY_HIDE_PLAYER_HANDLE, value).apply()
+    }
+
+    fun setHapticFeedbackEnabled(value: Boolean) {
+        hapticFeedbackEnabled.value = value
+        HapticsSettings.enabled = value
+        prefs.edit().putBoolean(KEY_HAPTIC_FEEDBACK, value).apply()
     }
 
     fun setShuffleEnabled(value: Boolean) {
@@ -2470,6 +2509,10 @@ object AppSettings {
     private const val KEY_HIDE_STATUS_BAR_IN_PLAYER = "hide_status_bar_in_player_v2"
     private const val KEY_HIDE_SONG_STATUS = "hide_song_status"
     private const val KEY_HIDE_LYRICS_PREVIEW = "hide_lyrics_preview"
+    private const val KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION = "auto_play_on_bluetooth_connection"
+    private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+    private const val KEY_HIDE_PLAYER_HANDLE = "hide_player_handle"
+    private const val KEY_HAPTIC_FEEDBACK = "haptic_feedback_enabled"
     private const val KEY_LYRICS_CARD_LOGO = "lyrics_card_logo"
     private const val KEY_SHOW_QUEUE_HISTORY = "show_queue_history"
     private const val KEY_SWIPE_TO_PLAY_NEXT = "swipe_to_play_next"

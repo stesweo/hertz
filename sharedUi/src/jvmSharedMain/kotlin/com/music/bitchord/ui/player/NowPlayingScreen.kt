@@ -1033,6 +1033,7 @@ fun NowPlayingScreen(
         onSeek(adjustedLyricsSeekTarget(lineTimeMs, lyricsOffsetMs))
     }
     val hideVolumeBar by PlayerSettings.hideVolumeBar.collectAsStateWithLifecycle()
+    val hidePlayerHandle by PlayerSettings.hidePlayerHandle.collectAsStateWithLifecycle()
     val disableBlendEffects by PlayerSettings.disableBlendEffects.collectAsStateWithLifecycle()
     // The lyric slot above the scrubber: the tallest line it holds — titleMedium's
     // own line box — and the 4dp each of them is padded by above and below.
@@ -1353,7 +1354,10 @@ fun NowPlayingScreen(
     // recomposition: this is a piece of state on the window, not a per-frame
     // value, and the panel now outlives a track change (see above), so there is
     // no longer a whole-player recomposition standing behind it as a backstop.
-    KeepScreenOn(enabled = lyricsOpen)
+    // The "keep screen on" setting holds it for as long as the player is up. One
+    // call for both, so closing the lyrics cannot release the setting's hold.
+    val keepScreenOn by PlayerSettings.keepScreenOn.collectAsStateWithLifecycle()
+    KeepScreenOn(enabled = lyricsOpen || keepScreenOn)
 
     // Back out of full screen to the player, as its corner button does, rather
     // than past it to the mini player: with the phone lying flat no sensor
@@ -3197,7 +3201,7 @@ fun NowPlayingScreen(
                         // the top of the strip. As lyrics or the queue replace the
                         // album-cover player, it glides into the now-empty strip's
                         // vertical centre alongside the caption's fade.
-                        Box(
+                        if (!hidePlayerHandle) Box(
                             Modifier
                                 .align(Alignment.TopCenter)
                                 .offset {

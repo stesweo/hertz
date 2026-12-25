@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.HazeState
 import com.music.bitchord.sharedui.resources.*
 
@@ -247,7 +248,8 @@ internal fun LandscapePlayerLayout(
 
             // The sheet closes from a downward drag anywhere nothing else
             // claims, as it does in portrait; this is only the promise.
-            Box(
+            val hideHandle by PlayerSettings.hidePlayerHandle.collectAsStateWithLifecycle()
+            if (!hideHandle) Box(
                 Modifier
                     .align(Alignment.TopCenter)
                     .offset(y = 8.dp)

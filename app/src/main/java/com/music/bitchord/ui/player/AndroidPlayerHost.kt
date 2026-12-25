@@ -86,6 +86,8 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val hideLyricsPreview get() = AppSettings.hideLyricsPreview
         override val showQueueHistory get() = AppSettings.showQueueHistory
         override val hideVolumeBar get() = AppSettings.hideVolumeBar
+        override val keepScreenOn get() = AppSettings.keepScreenOn
+        override val hidePlayerHandle get() = AppSettings.hidePlayerHandle
         override val hideStatusBar get() = AppSettings.hideStatusBarInPlayer
         override val dimIdlePlayer get() = AppSettings.dimIdlePlayer
         override fun setPlayerIdle(idle: Boolean) { AppSettings.playerIdle.value = idle }

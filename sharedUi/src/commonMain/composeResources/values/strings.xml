@@ -291,4 +291,10 @@
     <string name="queue_download">download</string>
     <string name="queue_selection_remove">remove</string>
     <string name="queue_add_all_to_playlist">add all to playlist</string>
+    <string name="library_view_list">list view</string>
+    <string name="library_view_grid">grid view</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
 </resources>

@@ -51,6 +51,17 @@ enum class Haptic {
      * one under it, like a thud. For a story's big reveal, not for controls.
      */
     Slam,
+
+    /**
+     * The track changed from outside the app's own controls: a headset button
+     * or the notification. Softer than [SkipNext].
+     */
+    TrackChange,
+}
+
+/** The app's own haptic switch, kept in step with the setting. */
+object HapticsSettings {
+    @Volatile var enabled: Boolean = true
 }
 
 /**
@@ -61,6 +72,12 @@ enum class Haptic {
  */
 expect class Haptics {
     fun play(haptic: Haptic)
+
+    /**
+     * A haptic for a playback state change, skipped when a button press just
+     * gave one for the same action.
+     */
+    fun playPlayback(haptic: Haptic)
 }
 
 /** `val haptics = rememberHaptics()`, then `haptics.play(Haptic.Select)`. */
