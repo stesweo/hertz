@@ -292,6 +292,9 @@ private val VERSION_PILL_ART_INSET = 12.dp
  * that was cut off rather than one that ran out.
  */
 private const val HERO_FADE_FRACTION = 0.42f
+
+/** The banner's height over its width under "4:3 cover art". */
+private const val PORTRAIT_COVER_HEIGHT_RATIO = 4f / 3f
 /** Kept transparent so the cover remains edge-to-edge, while aiding icon contrast. */
 /** A modest floor while a subview replaces the hero with its blurred artwork backdrop. */
 private const val SUBVIEW_STATUS_SCRIM_MIN_ALPHA = 0.40f
@@ -2171,13 +2174,32 @@ fun NowPlayingScreen(
     // top-aligned across the player's width, as the clip is contained, and as
     // tall. Read off the still, which is there before a reopened clip knows
     // its own shape.
-    fun stillBottomPx(): Float {
+    fun clipStillBottomPx(): Float {
         val image = still()?.image ?: return 0f
         if (!heroMode || image.width >= image.height || playerBounds.width <= 0) return 0f
         return minOf(playerBounds.width * image.height / image.width.toFloat(), playerBounds.height.toFloat())
     }
+    // 4:3 cover art: the still cover takes the player's width, top-aligned and a
+    // third again as tall, cropped from the square. Not while a clip that isn't
+    // itself portrait holds the banner. Eased, so flipping it doesn't cut.
+    val portraitCoverArt by PlayerSettings.portraitCoverArt.collectAsStateWithLifecycle()
+    val portraitCoverT = animateFloatAsState(
+        targetValue = if (portraitCoverArt && heroMode && (heroClipMounted == null || clipPortrait)) 1f else 0f,
+        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+        label = "portraitCover",
+    )
+    fun portraitCoverBottomPx(): Float {
+        val t = portraitCoverT.value
+        if (t <= 0f || playerBounds.width <= 0 || heroHeight <= 0.dp) return 0f
+        val banner = with(density) { heroHeight.toPx() }
+        val tall = minOf(playerBounds.width * PORTRAIT_COVER_HEIGHT_RATIO, playerBounds.height.toFloat())
+        return banner + (maxOf(tall, banner) - banner) * t
+    }
+    fun stillBottomPx(): Float = clipStillBottomPx().takeIf { it > 0f } ?: portraitCoverBottomPx()
     // The clip's dissolve, held at the banner's height in pixels — see [clipFadeFraction].
-    fun sleeveStillBottomPx(): Float = if (heroIncomingStill != null || gesturePair != null) 0f else stillBottomPx()
+    fun sleeveStillBottomPx(): Float = if (heroIncomingStill != null || gesturePair != null) {
+        if (heroClipMounted == null) portraitCoverBottomPx() else 0f
+    } else stillBottomPx()
     fun stillFadeFraction(): Float {
         val bottom = sleeveStillBottomPx()
         if (bottom <= 0f) return HERO_FADE_FRACTION

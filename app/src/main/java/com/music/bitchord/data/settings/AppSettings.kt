@@ -455,6 +455,9 @@ object AppSettings {
     /** Hides the drag handle at the top of the main player; dragging down still closes it. */
     val hidePlayerHandle = MutableStateFlow(false)
 
+    /** A taller 4:3 frame for the full-screen still cover. */
+    val portraitCoverArt = MutableStateFlow(false)
+
     /** The app's own haptic switch; the system touch-feedback switch has to be on too. */
     val hapticFeedbackEnabled = MutableStateFlow(true)
 
@@ -1140,6 +1143,7 @@ object AppSettings {
         autoPlayOnBluetoothConnection.value = prefs.getBoolean(KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION, false)
         keepScreenOn.value = prefs.getBoolean(KEY_KEEP_SCREEN_ON, false)
         hidePlayerHandle.value = prefs.getBoolean(KEY_HIDE_PLAYER_HANDLE, false)
+        portraitCoverArt.value = prefs.getBoolean(KEY_PORTRAIT_COVER_ART, false)
         hapticFeedbackEnabled.value = prefs.getBoolean(KEY_HAPTIC_FEEDBACK, true)
         HapticsSettings.enabled = hapticFeedbackEnabled.value
         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
@@ -1402,6 +1406,11 @@ object AppSettings {
         hapticFeedbackEnabled.value = value
         HapticsSettings.enabled = value
         prefs.edit().putBoolean(KEY_HAPTIC_FEEDBACK, value).apply()
+    }
+
+    fun setPortraitCoverArt(value: Boolean) {
+        portraitCoverArt.value = value
+        prefs.edit().putBoolean(KEY_PORTRAIT_COVER_ART, value).apply()
     }
 
     fun setShuffleEnabled(value: Boolean) {
@@ -2512,6 +2521,7 @@ object AppSettings {
     private const val KEY_AUTO_PLAY_ON_BLUETOOTH_CONNECTION = "auto_play_on_bluetooth_connection"
     private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
     private const val KEY_HIDE_PLAYER_HANDLE = "hide_player_handle"
+    private const val KEY_PORTRAIT_COVER_ART = "portrait_cover_art"
     private const val KEY_HAPTIC_FEEDBACK = "haptic_feedback_enabled"
     private const val KEY_LYRICS_CARD_LOGO = "lyrics_card_logo"
     private const val KEY_SHOW_QUEUE_HISTORY = "show_queue_history"

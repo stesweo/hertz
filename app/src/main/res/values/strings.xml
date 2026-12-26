@@ -1526,4 +1526,5 @@
     <string name="hide_player_handle_subtitle">removes the bar at the top of the player; swipe down still closes it</string>
     <string name="haptic_feedback">haptic feedback</string>
     <string name="haptic_feedback_subtitle">vibrates on controls, pause, resume and skips</string>
+    <string name="portrait_cover_art">4:3 cover art</string>
 </resources>

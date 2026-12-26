@@ -296,6 +296,7 @@ fun SettingsScreen(
     val autoPlayOnBluetooth by AppSettings.autoPlayOnBluetoothConnection.collectAsStateWithLifecycle()
     val keepScreenOn by AppSettings.keepScreenOn.collectAsStateWithLifecycle()
     val hidePlayerHandle by AppSettings.hidePlayerHandle.collectAsStateWithLifecycle()
+    val portraitCoverArt by AppSettings.portraitCoverArt.collectAsStateWithLifecycle()
     val hapticFeedback by AppSettings.hapticFeedbackEnabled.collectAsStateWithLifecycle()
     val hideStatusBarInPlayer by AppSettings.hideStatusBarInPlayer.collectAsStateWithLifecycle()
     val hideSongStatus by AppSettings.hideSongStatus.collectAsStateWithLifecycle()
@@ -989,6 +990,23 @@ fun SettingsScreen(
                         },
                         onClick = { AppSettings.setFullBleedArtwork(!fullBleedArtwork) },
                     )
+                }
+                // Only reshapes the full-screen cover, so only offered with it.
+                if (fullBleedArtwork) {
+                    val portraitCoverArtTitle = stringResource(R.string.portrait_cover_art)
+                    row(portraitCoverArtTitle, "4:3", "portrait", "artwork", "cover") {
+                        SettingsRow(
+                            icon = SfIcons.Fullscreen,
+                            title = portraitCoverArtTitle,
+                            trailing = {
+                                IosSwitch(
+                                    checked = portraitCoverArt,
+                                    onCheckedChange = AppSettings::setPortraitCoverArt,
+                                )
+                            },
+                            onClick = { AppSettings.setPortraitCoverArt(!portraitCoverArt) },
+                        )
+                    }
                 }
             }
             // Listed at every width: the page itself keeps the framed sleeve
