@@ -8,7 +8,10 @@
 - Library artists, albums and playlists pages: list view toggle, item count, and search that matches every word in any order.
 - Lyrics: LRCLIB `[bg:]` backing vocals show under their line, and HTML entities are decoded.
 - Redesigned queue: shuffle, repeat and autoplay pills over headed "continue playing" sections.
-
+- Scrolling lyrics line under the artwork.
+- Songs credited to several artists ask which one to open.
+- "4:3 cover art" option for the full-bleed player (off by default).
+- Karaoke (beta, off by default): a mic in the lyrics turns the vocals down; on fast phones drums, bass and instruments too. The model (up to 27 MB) is downloaded when first used.
 
 ## Unreleased (cont.)
 - Removed liquid glass, animated cover art and the Listen Together setting.

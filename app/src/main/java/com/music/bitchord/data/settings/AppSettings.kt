@@ -441,6 +441,18 @@ object AppSettings {
     val equalizerPreset = MutableStateFlow(EqualizerPreset.FLAT)
 
     val playbackSpeed = MutableStateFlow(1.0f)
+
+    /** Karaoke is on. For this session only: it starts off at every launch. */
+    val karaokeEnabled = MutableStateFlow(false)
+
+    /** Karaoke offered at all (Settings, in beta): without it the lyrics view has no mic. */
+    val karaokeFeature = MutableStateFlow(false)
+
+    /** Karaoke's four levels (vocals, drums, bass, other), 1 as recorded and 0 as much out as the stems find. */
+    val karaokeMix = MutableStateFlow(com.music.bitchord.ui.player.KaraokeMix())
+
+    /** What Karaoke is doing, for the button; written by the playback service. */
+    val karaokeStatus = MutableStateFlow(com.music.bitchord.ui.player.KaraokeStatus.Off)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
 
     /** Keep playing similar music once the queue runs out. */
@@ -960,6 +972,9 @@ object AppSettings {
      */
     val automixDetail = MutableStateFlow<String?>(null)
 
+    /** The phone is too hot for Automix to start analysing; see TrackAnalyzer's `overheated`. */
+    val automixCooling = MutableStateFlow(false)
+
     /**
      * Where on the *playing* track the next transition is planned to happen, as
      * fractions of its duration, or null when there is nothing worth drawing.
@@ -1136,6 +1151,12 @@ object AppSettings {
         equalizerBands.value = readEqualizerBands()
         equalizerPreset.value = EqualizerPreset.matching(equalizerBands.value)
         playbackSpeed.value = prefs.getFloat(KEY_SPEED, 1.0f)
+        karaokeMix.value = com.music.bitchord.ui.player.KaraokeMix(
+            vocals = prefs.getFloat(KEY_KARAOKE_LEVEL, 0.2f).coerceIn(0f, 1f),
+            drums = prefs.getFloat(KEY_KARAOKE_DRUMS, 1f).coerceIn(0f, 1f),
+            bass = prefs.getFloat(KEY_KARAOKE_BASS, 1f).coerceIn(0f, 1f),
+            other = prefs.getFloat(KEY_KARAOKE_OTHER, 1f).coerceIn(0f, 1f),
+        )
         themeMode.value = runCatching {
             ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
         }.getOrDefault(ThemeMode.DARK)
@@ -1170,6 +1191,7 @@ object AppSettings {
         hideRecents.value = prefs.getBoolean(KEY_HIDE_RECENTS, false)
         hideHomeVideos.value = prefs.getBoolean(KEY_HIDE_HOME_VIDEOS, false)
         hideTopPicks.value = prefs.getBoolean(KEY_HIDE_TOP_PICKS, false)
+        karaokeFeature.value = prefs.getBoolean(KEY_KARAOKE_FEATURE, false)
         hideHomeMoods.value = prefs.getBoolean(KEY_HIDE_HOME_MOODS, false)
         squareVideoThumbnails.value = prefs.getBoolean(KEY_SQUARE_VIDEO_THUMBNAILS, false)
         VideoThumbnails.square = squareVideoThumbnails.value
@@ -1573,6 +1595,18 @@ object AppSettings {
         }
     }
 
+    fun setKaraokeLevel(stem: com.music.bitchord.ui.player.KaraokeStem, value: Float) {
+        val clamped = value.coerceIn(0f, 1f)
+        karaokeMix.value = karaokeMix.value.with(stem, clamped)
+        val key = when (stem) {
+            com.music.bitchord.ui.player.KaraokeStem.Vocals -> KEY_KARAOKE_LEVEL
+            com.music.bitchord.ui.player.KaraokeStem.Drums -> KEY_KARAOKE_DRUMS
+            com.music.bitchord.ui.player.KaraokeStem.Bass -> KEY_KARAOKE_BASS
+            com.music.bitchord.ui.player.KaraokeStem.Other -> KEY_KARAOKE_OTHER
+        }
+        prefs.edit().putFloat(key, clamped).apply()
+    }
+
     fun setPlaybackSpeed(value: Float) {
         playbackSpeed.value = value
         prefs.edit().putFloat(KEY_SPEED, value).apply()
@@ -1668,6 +1702,12 @@ object AppSettings {
     fun setHideHomeVideos(value: Boolean) {
         hideHomeVideos.value = value
         prefs.edit().putBoolean(KEY_HIDE_HOME_VIDEOS, value).apply()
+    }
+
+    fun setKaraokeFeature(value: Boolean) {
+        karaokeFeature.value = value
+        if (!value) karaokeEnabled.value = false
+        prefs.edit().putBoolean(KEY_KARAOKE_FEATURE, value).apply()
     }
 
     fun setHideTopPicks(value: Boolean) {
@@ -2501,6 +2541,10 @@ object AppSettings {
     private const val KEY_EQ_BALANCE = "equalizer_balance"
     private const val KEY_EQ_BANDS = "equalizer_bands"
     private const val KEY_SPEED = "playback_speed"
+    private const val KEY_KARAOKE_LEVEL = "karaoke_vocal_level"
+    private const val KEY_KARAOKE_DRUMS = "karaoke_drums_level"
+    private const val KEY_KARAOKE_BASS = "karaoke_bass_level"
+    private const val KEY_KARAOKE_OTHER = "karaoke_other_level"
     private const val KEY_THEME = "theme_mode"
     private const val KEY_AUTOPLAY = "autoplay"
     private const val KEY_SHUFFLE_ENABLED = "shuffle_enabled"
@@ -2531,6 +2575,7 @@ object AppSettings {
     private const val KEY_HIDE_RECENTS = "hide_recents"
     private const val KEY_HIDE_HOME_VIDEOS = "hide_home_videos"
     private const val KEY_HIDE_TOP_PICKS = "hide_top_picks"
+    private const val KEY_KARAOKE_FEATURE = "karaoke_feature"
     private const val KEY_HIDE_HOME_MOODS = "hide_home_moods"
     private const val KEY_SQUARE_VIDEO_THUMBNAILS = "square_video_thumbnails"
     private const val KEY_SMART_VERSION_ALIGNMENT = "smart_version_alignment"
