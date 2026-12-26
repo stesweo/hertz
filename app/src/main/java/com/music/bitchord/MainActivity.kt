@@ -2675,17 +2675,7 @@ private fun BitChordApp(
     }
     val playerSong = player.song?.let { current ->
         val extra = links?.takeIf { it.videoId == current.videoId } ?: return@let current
-        current.copy(
-            artistId = current.artistId ?: extra.artistId,
-            artists = if (current.artists.size >= extra.artists.size) {
-                current.artists
-            } else {
-                extra.artists
-            },
-            artist = current.artist.ifBlank { extra.artist },
-            albumId = current.albumId ?: extra.albumId,
-            albumName = current.albumName ?: extra.albumName,
-        )
+        current.withLinks(extra)
     }
     // The three-dot menu snapshots the track into songActions when it's opened,
     // so a menu opened before the lookup above resolves would otherwise be
@@ -4733,23 +4723,7 @@ private fun BitChordApp(
                 menuLinksLoading = false
             }
             val song = menuLinks?.takeIf { needsLinks && it.videoId == heldSong.videoId }?.let { extra ->
-                heldSong.copy(
-                    artistId = heldSong.artistId ?: extra.artistId,
-                    // A row from a feed states the lead but not the rest of the
-                    // byline; the watch-queue entry is the only place the other
-                    // credited channels are. Keep whichever list is complete
-                    // enough to be worth showing, not just whichever is non-empty.
-                    artists = if (heldSong.artists.size >= extra.artists.size) {
-                        heldSong.artists
-                    } else {
-                        extra.artists
-                    },
-                    // A feed row can also leave the byline blank while its
-                    // watch entry has it, and the sheet's header draws it.
-                    artist = heldSong.artist.ifBlank { extra.artist },
-                    albumId = heldSong.albumId ?: extra.albumId,
-                    albumName = heldSong.albumName ?: extra.albumName,
-                )
+                heldSong.withLinks(extra)
             } ?: heldSong
             val share: () -> Unit = {
                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
@@ -5438,22 +5412,19 @@ private fun BitChordApp(
         // the card offers each name and face. Picking navigates the way the
         // menu's own row does, with the player taken down first.
         artistPickerTarget?.let { target ->
-            ArtistPickerDialog(
+            ArtistPickerHost(
                 song = target,
-                artists = target.openableArtists(),
                 onDismiss = { artistPickerTarget = null },
-                onPick = { artist ->
+                onOpen = { browseId, name ->
                     artistPickerTarget = null
-                    artist.browseId?.let { id ->
-                        dismissPlayer()
-                        viewModel.openDetail(
-                            browseId = id,
-                            title = artist.name,
-                            subtitle = context.getString(R.string.artist),
-                            thumbnailUrl = null,
-                            type = BrowseType.ARTIST,
-                        )
-                    }
+                    dismissPlayer()
+                    viewModel.openDetail(
+                        browseId = browseId,
+                        title = name,
+                        subtitle = context.getString(R.string.artist),
+                        thumbnailUrl = null,
+                        type = BrowseType.ARTIST,
+                    )
                 },
             )
         }
@@ -6822,6 +6793,34 @@ private fun playingYouTubesOwn(videoId: String, controller: MediaController?): B
         uri?.let(AudioCache::originOf),
     )
 }
+
+/**
+ * [this] with whatever its watch entry knows and it doesn't. A feed row states the lead but
+ * not the rest of a collaboration's byline, and can leave the byline blank altogether.
+ * Outside [BitChordApp] to keep that function under the JVM's method size limit.
+ */
+private fun Song.withLinks(extra: Song): Song = copy(
+    artistId = artistId ?: extra.artistId,
+    artists = if (artists.size >= extra.artists.size) artists else extra.artists,
+    artist = artist.ifBlank { extra.artist },
+    albumId = albumId ?: extra.albumId,
+    albumName = albumName ?: extra.albumName,
+)
+
+/** The card that picks which of a song's credited artists to open. */
+@Composable
+private fun ArtistPickerHost(song: Song, onDismiss: () -> Unit, onOpen: (String, String) -> Unit) {
+    ArtistPickerDialog(
+        song = song,
+        artists = song.openableArtists(),
+        onDismiss = onDismiss,
+        onPick = { artist ->
+            val browseId = artist.browseId
+            if (browseId == null) onDismiss() else onOpen(browseId, artist.name)
+        },
+    )
+}
+
 
 /** `M:SS`/`H:MM:SS`, the same shape [String?.durationMillis] parses back. */
 private fun formatDurationText(ms: Long): String {
