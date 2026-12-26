@@ -298,6 +298,36 @@ object BitChordIcons {
 
     val Repeat: ImageVector by lazy { repeatLoop("bc_repeat") }
 
+    internal val QueueRepeat: ImageVector by lazy { queueRepeatGlyph("bc_queue_repeat", one = false) }
+    internal val QueueRepeatOne: ImageVector by lazy { queueRepeatGlyph("bc_queue_repeat_one", one = true) }
+
+    /** The queue's rounded counter-running arrows; One shortens the top run for the numeral. */
+    private fun queueRepeatGlyph(name: String, one: Boolean): ImageVector =
+        ImageVector.Builder(
+            name = name,
+            defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f,
+        ).apply {
+            val upperTip = if (one) 16.1f else 19.4f
+            val upperShoulder = upperTip - 2.7f
+            path(stroke = stroke, strokeLineWidth = 2.6f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(4f, 11.1f)
+                curveTo(4f, 8.8f, 5.8f, 7f, 8f, 7f)
+                lineTo(upperTip, 7f)
+                moveTo(upperShoulder, 4.3f); lineTo(upperTip, 7f); lineTo(upperShoulder, 9.7f)
+
+                moveTo(20f, 12.9f)
+                curveTo(20f, 15.2f, 18.2f, 17f, 16f, 17f)
+                lineTo(4.6f, 17f)
+                moveTo(7.3f, 14.3f); lineTo(4.6f, 17f); lineTo(7.3f, 19.7f)
+            }
+            if (one) {
+                path(stroke = stroke, strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                    moveTo(18.9f, 6.2f); lineTo(20.6f, 5.1f); lineTo(20.6f, 10.1f)
+                }
+            }
+        }.build()
+
     /**
      * Two straight runs joined by semicircles, with the arrow heads lying flat
      * at the ends of the straights. Putting them on the curves instead — as a

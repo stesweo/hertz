@@ -129,6 +129,15 @@
     <string name="translating_lyrics_to">translating to %1$s…</string>
     <string name="up_next">up next</string>
     <string name="upgrading_quality">upgrading quality</string>
+    <string name="queue_shuffle">shuffle</string>
+    <string name="queue_repeat">repeat</string>
+    <string name="queue_continue_playing">continue playing</string>
+    <string name="queue_from_source">from %1$s</string>
+    <string name="queue_from_queue">from queue</string>
+    <string name="queue_from_autoplay">from autoplay</string>
+    <string name="queue_from_autoplay_repeat_all">from autoplay (queue is repeating, autoplay paused)</string>
+    <string name="queue_from_autoplay_repeat_one">from autoplay (track is repeating, skip for similar music)</string>
+    <string name="queue_is_empty">queue is empty</string>
     <string name="waiting">waiting</string>
     <string name="widget_next">next</string>
     <string name="widget_previous">previous</string>
