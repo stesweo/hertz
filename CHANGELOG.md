@@ -1,4 +1,18 @@
 
+
+## Ported from upstream BitChord
+- Auto-play on Bluetooth (off by default): resumes when headphones or a speaker connect, unless you paused.
+- Keep screen on while the player is open (off by default).
+- Option to hide the drag handle at the top of the player.
+- Haptic feedback switch; pause, resume and outside skips now buzz too (on by default).
+- Library artists, albums and playlists pages: list view toggle, item count, and search that matches every word in any order.
+- Lyrics: LRCLIB `[bg:]` backing vocals show under their line, and HTML entities are decoded.
+- Redesigned queue: shuffle, repeat and autoplay pills over headed "continue playing" sections.
+- Scrolling lyrics line under the artwork.
+- Songs credited to several artists ask which one to open.
+- "4:3 cover art" option for the full-bleed player (off by default).
+- Karaoke (beta, off by default): a mic in the lyrics turns the vocals down; on fast phones drums, bass and instruments too. The model (up to 27 MB) is downloaded when first used.
+
 ## Unreleased (cont.)
 - Removed liquid glass, animated cover art and the Listen Together setting.
 - "Legacy" player theme replaced by "Black" (pure black player, saves energy on OLED).
