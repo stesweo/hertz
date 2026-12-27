@@ -1,5 +1,6 @@
 
 ## Unreleased (cont.)
+- Liked songs and listening stats files are also rewritten every 15 minutes, even with the app closed.
 - Removed liquid glass, animated cover art and the Listen Together setting.
 - "Legacy" player theme replaced by "Black" (pure black player, saves energy on OLED).
 - Direct volume control accelerates the longer a volume button is held.

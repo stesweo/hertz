@@ -137,7 +137,17 @@ object LikedBackup {
         }
     }
 
-    /** Called after every change to the lists; runs on the caller's background thread. */
+    /** The periodic rewrite. Empty lists are left alone: they may not be restored yet. */
+    fun refresh() {
+        if (OfflinePlaylists.playlists.value.none { it.songs.isNotEmpty() }) return
+        write(OfflinePlaylists.exportJson())
+    }
+
+    /**
+     * Called after every change to the lists, and by [refresh]; runs on the
+     * caller's background thread, one write at a time.
+     */
+    @Synchronized
     fun write(json: String) {
         val context = appContext ?: return
         runCatching { writeMusic(context, json) }

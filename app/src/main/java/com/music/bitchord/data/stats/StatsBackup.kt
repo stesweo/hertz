@@ -13,6 +13,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
@@ -31,6 +33,7 @@ object StatsBackup {
     private var appContext: Context? = null
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var pending: Job? = null
+    private val writing = Mutex()
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val serializer = ListSerializer(StoredBucket.serializer())
 
@@ -44,9 +47,12 @@ object StatsBackup {
         if (appContext == null || pending?.isActive == true) return
         pending = io.launch {
             delay(WAIT_MS)
-            runCatching { save() }
+            runCatching { saveNow() }
         }
     }
+
+    /** Writes the file now, one write at a time. */
+    suspend fun saveNow() = writing.withLock { save() }
 
     private suspend fun save() {
         val context = appContext ?: return
