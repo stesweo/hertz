@@ -39,6 +39,8 @@ object LowerCase {
         if (ContentNames.has(text)) return text
         // "Because you have <name>": the sentence is written small, the name as it is.
         if (text.startsWith(BECAUSE)) return BECAUSE.lowercase() + of(text.removePrefix(BECAUSE))
+        // "from <name>" heads the queue: the same treatment.
+        if (text.startsWith("from ") && ContentNames.has(text.removePrefix("from "))) return text
         if (text.none { it.isUpperCase() }) return text
         val out = StringBuilder()
         var last = 0

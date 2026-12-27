@@ -292,6 +292,9 @@ private val VERSION_PILL_ART_INSET = 12.dp
  * that was cut off rather than one that ran out.
  */
 private const val HERO_FADE_FRACTION = 0.42f
+
+/** The banner's height over its width under "4:3 cover art". */
+private const val PORTRAIT_COVER_HEIGHT_RATIO = 4f / 3f
 /** Kept transparent so the cover remains edge-to-edge, while aiding icon contrast. */
 /** A modest floor while a subview replaces the hero with its blurred artwork backdrop. */
 private const val SUBVIEW_STATUS_SCRIM_MIN_ALPHA = 0.40f
@@ -875,6 +878,8 @@ fun NowPlayingScreen(
     hasPrevious: Boolean,
     hasNext: Boolean,
     repeatMode: Int,
+    queueRepeatMode: Int = repeatMode,
+    queuePresentationPending: Boolean = false,
     shuffleEnabled: Boolean,
     autoplayEnabled: Boolean,
     signedIn: Boolean,
@@ -1033,6 +1038,7 @@ fun NowPlayingScreen(
         onSeek(adjustedLyricsSeekTarget(lineTimeMs, lyricsOffsetMs))
     }
     val hideVolumeBar by PlayerSettings.hideVolumeBar.collectAsStateWithLifecycle()
+    val hidePlayerHandle by PlayerSettings.hidePlayerHandle.collectAsStateWithLifecycle()
     val disableBlendEffects by PlayerSettings.disableBlendEffects.collectAsStateWithLifecycle()
     // The lyric slot above the scrubber: the tallest line it holds — titleMedium's
     // own line box — and the 4dp each of them is padded by above and below.
@@ -1183,6 +1189,7 @@ fun NowPlayingScreen(
     var queueOpen by remember {
         mutableStateOf(restoredPlayerScreen == LastPlayerScreen.QUEUE)
     }
+    var queueVisit by remember { mutableIntStateOf(0) }
     val queueSelection = remember { QueueSelectionState() }
     LaunchedEffect(queueOpen, controlsLocked) {
         if (!queueOpen || controlsLocked) queueSelection.clear()
@@ -1218,6 +1225,9 @@ fun NowPlayingScreen(
     var lyricsControlsOpen by remember {
         mutableStateOf(restoredPlayerScreen == LastPlayerScreen.LYRICS)
     }
+    val karaokeFeature by PlayerSettings.karaokeFeature.collectAsStateWithLifecycle()
+    // Each tap or slide on Karaoke's controls, which restarts the wait before they hide.
+    var lyricsControlsTouches by remember { mutableIntStateOf(0) }
     var queueControlsOpen by remember { mutableStateOf(true) }
     var queuePaneMounted by remember { mutableStateOf(false) }
     LaunchedEffect(queueSelection.active) {
@@ -1266,7 +1276,10 @@ fun NowPlayingScreen(
         // With the queue rather than after it, for the reason [openLyrics]
         // gives: left to the effect above, it was a second recomposition of
         // the whole player on the sleeve's first frame of moving.
-        if (opening) queueControlsOpen = true
+        if (opening) {
+            queueVisit++
+            queueControlsOpen = true
+        }
         queueOpen = opening
         if (opening) closeLyrics()
     }
@@ -1353,7 +1366,10 @@ fun NowPlayingScreen(
     // recomposition: this is a piece of state on the window, not a per-frame
     // value, and the panel now outlives a track change (see above), so there is
     // no longer a whole-player recomposition standing behind it as a backstop.
-    KeepScreenOn(enabled = lyricsOpen)
+    // The "keep screen on" setting holds it for as long as the player is up. One
+    // call for both, so closing the lyrics cannot release the setting's hold.
+    val keepScreenOn by PlayerSettings.keepScreenOn.collectAsStateWithLifecycle()
+    KeepScreenOn(enabled = lyricsOpen || keepScreenOn)
 
     // Back out of full screen to the player, as its corner button does, rather
     // than past it to the mini player: with the phone lying flat no sensor
@@ -1492,8 +1508,16 @@ fun NowPlayingScreen(
     // Never while a finger is on the scrubber or the volume bar: those are the
     // two controls that are *being used* while nothing else on screen moves,
     // and timing out underneath them would take the thing away mid-gesture.
-    LaunchedEffect(lyricsOpen, lyricsControlsOpen, scrub.scrubbing, volume.dragging) {
-        if (lyricsOpen && lyricsControlsOpen && !scrub.scrubbing && !volume.dragging) {
+    // Nor while Karaoke's mic is spinning: the wait starts once it is ready, so
+    // the stem sliders are there to be reached when it is. Touching those
+    // restarts it, as scrolling up does.
+    val karaokeOn by PlayerSettings.karaokeEnabled.collectAsStateWithLifecycle()
+    val karaokeStatus by PlayerSettings.karaokeStatus.collectAsStateWithLifecycle()
+    val karaokePreparing = karaokeOn && karaokeStatus == KaraokeStatus.Preparing
+    LaunchedEffect(
+        lyricsOpen, lyricsControlsOpen, scrub.scrubbing, volume.dragging, karaokePreparing, lyricsControlsTouches,
+    ) {
+        if (lyricsOpen && lyricsControlsOpen && !scrub.scrubbing && !volume.dragging && !karaokePreparing) {
             delay(LYRICS_CONTROLS_IDLE_MS)
             lyricsControlsOpen = false
         }
@@ -1795,6 +1819,7 @@ fun NowPlayingScreen(
         if (playedBy != null) {
             onListenTogether()
         } else if (song.playbackSourceType == PlaybackSourceType.QUEUE) {
+            if (!queueOpen) queueVisit++
             queueOpen = true
             closeLyrics()
         } else {
@@ -1887,21 +1912,30 @@ fun NowPlayingScreen(
     val onVolumeChange: (Float) -> Unit = volume::drag
     val onVolumeChangeFinished: () -> Unit = volume::release
 
+    val queuePlaybackControls: @Composable () -> Unit = {
+        QueuePlaybackControls(
+            shuffleEnabled = shuffleEnabled,
+            repeatMode = repeatMode,
+            autoplayEnabled = autoplayEnabled,
+            onToggleShuffle = onToggleShuffle,
+            onCycleRepeat = onCycleRepeat,
+            onToggleAutoplay = onToggleAutoplay,
+        )
+    }
+
     // Lyrics, output and queue, with the output name under them — the row both
     // layouts end on, and the only thing in the landscape player's left column
     // besides the sleeve.
+    val queueRepeatBadgePresence = rememberQueueRepeatBadgePresence(queueOpen, repeatMode, shuffleEnabled)
     val playerActions: @Composable () -> Unit = {
         PlayerActionRow(
             lyricsOpen = lyricsOpen,
             queueOpen = queueOpen,
-            shuffleEnabled = shuffleEnabled,
             repeatMode = repeatMode,
-            autoplayEnabled = autoplayEnabled,
+            shuffleEnabled = shuffleEnabled,
+            queueRepeatBadgePresence = queueRepeatBadgePresence,
             onToggleLyrics = toggleLyrics,
             onToggleQueue = toggleQueue,
-            onToggleShuffle = onToggleShuffle,
-            onCycleRepeat = onCycleRepeat,
-            onToggleAutoplay = onToggleAutoplay,
             onOpenOutput = openAudioOutput,
             onListenTogether = onListenTogether,
             onOpenListenTogetherMembers = openListenTogetherMembers,
@@ -2167,13 +2201,32 @@ fun NowPlayingScreen(
     // top-aligned across the player's width, as the clip is contained, and as
     // tall. Read off the still, which is there before a reopened clip knows
     // its own shape.
-    fun stillBottomPx(): Float {
+    fun clipStillBottomPx(): Float {
         val image = still()?.image ?: return 0f
         if (!heroMode || image.width >= image.height || playerBounds.width <= 0) return 0f
         return minOf(playerBounds.width * image.height / image.width.toFloat(), playerBounds.height.toFloat())
     }
+    // 4:3 cover art: the still cover takes the player's width, top-aligned and a
+    // third again as tall, cropped from the square. Not while a clip that isn't
+    // itself portrait holds the banner. Eased, so flipping it doesn't cut.
+    val portraitCoverArt by PlayerSettings.portraitCoverArt.collectAsStateWithLifecycle()
+    val portraitCoverT = animateFloatAsState(
+        targetValue = if (portraitCoverArt && heroMode && (heroClipMounted == null || clipPortrait)) 1f else 0f,
+        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+        label = "portraitCover",
+    )
+    fun portraitCoverBottomPx(): Float {
+        val t = portraitCoverT.value
+        if (t <= 0f || playerBounds.width <= 0 || heroHeight <= 0.dp) return 0f
+        val banner = with(density) { heroHeight.toPx() }
+        val tall = minOf(playerBounds.width * PORTRAIT_COVER_HEIGHT_RATIO, playerBounds.height.toFloat())
+        return banner + (maxOf(tall, banner) - banner) * t
+    }
+    fun stillBottomPx(): Float = clipStillBottomPx().takeIf { it > 0f } ?: portraitCoverBottomPx()
     // The clip's dissolve, held at the banner's height in pixels — see [clipFadeFraction].
-    fun sleeveStillBottomPx(): Float = if (heroIncomingStill != null || gesturePair != null) 0f else stillBottomPx()
+    fun sleeveStillBottomPx(): Float = if (heroIncomingStill != null || gesturePair != null) {
+        if (heroClipMounted == null) portraitCoverBottomPx() else 0f
+    } else stillBottomPx()
     fun stillFadeFraction(): Float {
         val bottom = sleeveStillBottomPx()
         if (bottom <= 0f) return HERO_FADE_FRACTION
@@ -2629,20 +2682,10 @@ fun NowPlayingScreen(
                                 )
                             },
                             romanizationToggle = {
-                                RomanizationToggleButton(
-                                    state = lyricsTranslation.romanizationState,
-                                    showingRomanization = lyricsTranslation.showingRomanization,
-                                    enabled = !lyrics.isNullOrEmpty(),
-                                    onClick = lyricsTranslation.toggleRomanization,
-                                )
+                                LyricsToggles(lyricsTranslation, lyrics, karaokeFeature, left = true)
                             },
                             translationToggle = {
-                                TranslationToggleButton(
-                                    state = lyricsTranslation.translationState,
-                                    showingTranslation = lyricsTranslation.showingTranslation,
-                                    enabled = !lyrics.isNullOrEmpty(),
-                                    onClick = lyricsTranslation.toggleTranslation,
-                                )
+                                LyricsToggles(lyricsTranslation, lyrics, karaokeFeature, left = false)
                             },
                         ) { panelModifier ->
                             LyricsTranslationMotion(
@@ -2700,6 +2743,10 @@ fun NowPlayingScreen(
                             onRemoveSelected = onQueueRemoveEntries,
                             modifier = Modifier.fillMaxSize(),
                             onAddAllToPlaylist = onQueueAddAllToPlaylist,
+                            playbackControls = queuePlaybackControls,
+                            repeatMode = queueRepeatMode,
+                            presentationPending = queuePresentationPending,
+                            queueVisit = queueVisit,
                         )
                     },
                 )
@@ -3197,7 +3244,7 @@ fun NowPlayingScreen(
                         // the top of the strip. As lyrics or the queue replace the
                         // album-cover player, it glides into the now-empty strip's
                         // vertical centre alongside the caption's fade.
-                        Box(
+                        if (!hidePlayerHandle) Box(
                             Modifier
                                 .align(Alignment.TopCenter)
                                 .offset {
@@ -3302,7 +3349,11 @@ fun NowPlayingScreen(
                                                 travel = bandBottom - bandTop -
                                                     HEADER_HEIGHT.toPx(),
                                                 slide = queueSlide,
-                                                onHold = { queueDragging = it },
+                                                onHold = { dragging ->
+                                                    // Start at the anchor before the drag reveals the queue.
+                                                    if (dragging && !queueOpen) queueVisit++
+                                                    queueDragging = dragging
+                                                },
                                                 onSettle = { open ->
                                                     if (open != queueOpen) {
                                                         haptics.play(
@@ -4420,11 +4471,11 @@ fun NowPlayingScreen(
                                         .align(Alignment.BottomStart)
                                         .graphicsLayer { alpha = translateFade },
                                 ) {
-                                    RomanizationToggleButton(
-                                        state = lyricsTranslation.romanizationState,
-                                        showingRomanization = lyricsTranslation.showingRomanization,
-                                        enabled = translateShown && !lyrics.isNullOrEmpty(),
-                                        onClick = lyricsTranslation.toggleRomanization,
+                                    // Not tappable on the way out: a disc at 20%
+                                    // opacity is on its way to gone, not a target.
+                                    LyricsToggles(
+                                        lyricsTranslation, lyrics, karaokeFeature, left = true,
+                                        enabled = translateShown,
                                     )
                                 }
                                 Box(
@@ -4432,13 +4483,9 @@ fun NowPlayingScreen(
                                         .align(Alignment.BottomEnd)
                                         .graphicsLayer { alpha = translateFade },
                                 ) {
-                                    TranslationToggleButton(
-                                        state = lyricsTranslation.translationState,
-                                        showingTranslation = lyricsTranslation.showingTranslation,
-                                        // Not tappable on the way out: a disc at 20%
-                                        // opacity is on its way to gone, not a target.
-                                        enabled = translateShown && !lyrics.isNullOrEmpty(),
-                                        onClick = lyricsTranslation.toggleTranslation,
+                                    LyricsToggles(
+                                        lyricsTranslation, lyrics, karaokeFeature, left = false,
+                                        enabled = translateShown, onKaraokeTouch = { lyricsControlsTouches++ },
                                     )
                                 }
                             }
@@ -4476,7 +4523,7 @@ fun NowPlayingScreen(
                         val queuePanelVisible = !lyricsOpen &&
                             (queueDragging || (queueOpen && queueShowing && collapseDone))
                         if (queuePanelVisible || playerPrewarmStage >= 3 || queuePaneMounted) {
-                            // Retain the list's state even if it was opened before prewarm.
+                            // Keep the pane prewarmed even if it was first opened on demand.
                             SideEffect { queuePaneMounted = true }
                             Column(
                                 modifier = Modifier
@@ -4536,6 +4583,10 @@ fun NowPlayingScreen(
                                     onRevealPlayer = { if (!queueSelection.active) queueControlsOpen = true },
                                     onHidePlayer = { queueControlsOpen = false },
                                     modifier = Modifier.weight(1f),
+                                    playbackControls = queuePlaybackControls,
+                                    repeatMode = queueRepeatMode,
+                                    presentationPending = queuePresentationPending,
+                                    queueVisit = queueVisit,
                                 )
                             }
                         }

@@ -9,6 +9,7 @@
  */
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.haptics.HapticsSettings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -284,7 +285,7 @@ fun DacVolumeHud(hazeState: HazeState, inPlayer: Boolean = false) {
     /** Pulled past an end: stretch away from the bound, then snap back with a little bounce. */
     fun rubberBand(direction: Int) {
         stretchFromTop = direction < 0
-        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        if (HapticsSettings.enabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         scope.launch {
             stretch.animateTo(if (dvcMode) 1.025f else 1.07f, tween(durationMillis = 90))
             stretch.animateTo(1f, spring(dampingRatio = if (dvcMode) 0.85f else 0.42f, stiffness = 380f))

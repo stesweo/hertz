@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.haptics.HapticsSettings
 import com.music.bitchord.ui.icons.SfIcons
 import com.music.bitchord.wear.WatchInstaller
 import android.content.Context
@@ -292,6 +293,11 @@ fun SettingsScreen(
     val downloadLikedSongs by AppSettings.downloadLikedSongs.collectAsStateWithLifecycle()
     val stopOnTaskRemoved by AppSettings.stopOnTaskRemoved.collectAsStateWithLifecycle()
     val hideVolumeBar by AppSettings.hideVolumeBar.collectAsStateWithLifecycle()
+    val autoPlayOnBluetooth by AppSettings.autoPlayOnBluetoothConnection.collectAsStateWithLifecycle()
+    val keepScreenOn by AppSettings.keepScreenOn.collectAsStateWithLifecycle()
+    val hidePlayerHandle by AppSettings.hidePlayerHandle.collectAsStateWithLifecycle()
+    val portraitCoverArt by AppSettings.portraitCoverArt.collectAsStateWithLifecycle()
+    val hapticFeedback by AppSettings.hapticFeedbackEnabled.collectAsStateWithLifecycle()
     val hideStatusBarInPlayer by AppSettings.hideStatusBarInPlayer.collectAsStateWithLifecycle()
     val hideSongStatus by AppSettings.hideSongStatus.collectAsStateWithLifecycle()
     val showQueueHistory by AppSettings.showQueueHistory.collectAsStateWithLifecycle()
@@ -685,6 +691,119 @@ fun SettingsScreen(
                     }
                 }
             }
+            // Karaoke is opt-in while in beta: it works every song out on the phone as it
+            // plays, which only a fast one keeps up with for all four stems (a slower one
+            // finds the vocals alone), and it runs hot doing it. Turning it on says so
+            // first; turning it off needs no warning.
+            val karaokeTitle = stringResource(R.string.karaoke_setting)
+            row(karaokeTitle, "karaoke", "sing", "stems", "vocals", "beta") {
+                val karaokeFeature by AppSettings.karaokeFeature.collectAsStateWithLifecycle()
+                val karaokeUnsupported by com.music.bitchord.playback.karaoke.KaraokeDevice.unsupported
+                    .collectAsStateWithLifecycle()
+                val karaokeVocalsOnly by com.music.bitchord.playback.karaoke.KaraokeDevice.vocalsOnly
+                    .collectAsStateWithLifecycle()
+                val karaokeShortfalls by com.music.bitchord.playback.karaoke.KaraokeDevice.shortfalls
+                    .collectAsStateWithLifecycle()
+                val setKaraoke = { on: Boolean ->
+                    if (on) KaraokeAlert.asking = true else AppSettings.setKaraokeFeature(false)
+                }
+                SettingsRow(
+                    icon = SfIcons.MusicMicrophone,
+                    title = karaokeTitle,
+                    badge = stringResource(R.string.beta),
+                    subtitle = stringResource(
+                        when {
+                            karaokeUnsupported -> R.string.karaoke_setting_unsupported
+                            karaokeVocalsOnly -> R.string.karaoke_setting_vocals_only
+                            else -> R.string.karaoke_setting_subtitle
+                        },
+                    ),
+                    // On the vocals alone, every check the phone failed for the stems, with
+                    // what it measured, under the line that says so.
+                    subtitleContent = if (!karaokeUnsupported && karaokeVocalsOnly && karaokeShortfalls.isNotEmpty()) {
+                        {
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.karaoke_setting_vocals_only),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                for (shortfall in karaokeShortfalls) {
+                                    Text(
+                                        text = "• " + karaokeShortfallText(shortfall),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(top = 2.dp),
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                    trailing = { IosSwitch(checked = karaokeFeature, onCheckedChange = setKaraoke) },
+                    onClick = { setKaraoke(!karaokeFeature) },
+                )
+            }
+            // The weights Automix and Karaoke run live outside the APK (see
+            // AutomixModels): switching either on fetches its own, and this row
+            // lets them be fetched ahead of time, retried after a failure, or
+            // removed to free the space.
+            val automixModelTitle = stringResource(R.string.automix_model)
+            val karaokeModelInUse by AppSettings.karaokeFeature.collectAsStateWithLifecycle()
+            if (karaokeModelInUse || AutomixModels.presentBytes > 0) row(automixModelTitle, "automix", "karaoke", "model", "download", "storage", "free space") {
+                val modelMb = (AutomixModels.totalBytes / 1_000_000).toInt()
+                when (val model = automixModels) {
+                    is AutomixModels.State.Downloading -> SettingsRow(
+                        icon = SfIcons.Download,
+                        title = automixModelTitle,
+                        subtitle = stringResource(
+                            R.string.automix_models_downloading,
+                            modelMb,
+                            (model.fraction * 100).toInt(),
+                        ),
+                    )
+                    // The action sits under the description rather than on the
+                    // right, where it squeezed the title and the text.
+                    AutomixModels.State.Failed -> SettingsRow(
+                        icon = SfIcons.Download,
+                        title = automixModelTitle,
+                        subtitleContent = {
+                            SubtitleWithAction(
+                                stringResource(R.string.automix_models_failed),
+                                stringResource(R.string.retry),
+                            )
+                        },
+                        onClick = AutomixModels::download,
+                        trailing = {},
+                    )
+                    AutomixModels.State.Ready -> SettingsRow(
+                        icon = SfIcons.Downloaded,
+                        title = automixModelTitle,
+                        subtitleContent = {
+                            SubtitleWithAction(
+                                stringResource(R.string.automix_model_ready, (AutomixModels.presentBytes / 1_000_000).toInt()),
+                                stringResource(R.string.delete),
+                                actionColor = MaterialTheme.colorScheme.error,
+                            )
+                        },
+                        onClick = { confirmDeleteAutomixModel = true },
+                        trailing = {},
+                    )
+                    AutomixModels.State.Missing -> SettingsRow(
+                        icon = SfIcons.Download,
+                        title = automixModelTitle,
+                        subtitleContent = {
+                            SubtitleWithAction(
+                                stringResource(R.string.automix_model_missing),
+                                stringResource(R.string.automix_model_download, (AutomixModels.missingBytes / 1_000_000).toInt()),
+                            )
+                        },
+                        onClick = AutomixModels::download,
+                        trailing = {},
+                    )
+                }
+            }
             val skipSilenceTitle = stringResource(R.string.skip_silence)
             row(skipSilenceTitle, "silence") {
                 BypassedByBitPerfect(bitPerfectReady) {
@@ -785,6 +904,21 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setSleepTimerFadeOut(!sleepTimerFadeOut) },
+                )
+            }
+            val autoPlayOnBluetoothTitle = stringResource(R.string.auto_play_on_bluetooth)
+            row(autoPlayOnBluetoothTitle, "bluetooth", "headphones", "resume") {
+                SettingsRow(
+                    icon = SfIcons.Bluetooth,
+                    title = autoPlayOnBluetoothTitle,
+                    subtitle = stringResource(R.string.auto_play_on_bluetooth_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = autoPlayOnBluetooth,
+                            onCheckedChange = AppSettings::setAutoPlayOnBluetoothConnection,
+                        )
+                    },
+                    onClick = { AppSettings.setAutoPlayOnBluetoothConnection(!autoPlayOnBluetooth) },
                 )
             }
             val spatialAudioTitle = stringResource(R.string.spatial_audio)
@@ -969,6 +1103,23 @@ fun SettingsScreen(
                         },
                         onClick = { AppSettings.setFullBleedArtwork(!fullBleedArtwork) },
                     )
+                }
+                // Only reshapes the full-screen cover, so only offered with it.
+                if (fullBleedArtwork) {
+                    val portraitCoverArtTitle = stringResource(R.string.portrait_cover_art)
+                    row(portraitCoverArtTitle, "4:3", "portrait", "artwork", "cover") {
+                        SettingsRow(
+                            icon = SfIcons.Fullscreen,
+                            title = portraitCoverArtTitle,
+                            trailing = {
+                                IosSwitch(
+                                    checked = portraitCoverArt,
+                                    onCheckedChange = AppSettings::setPortraitCoverArt,
+                                )
+                            },
+                            onClick = { AppSettings.setPortraitCoverArt(!portraitCoverArt) },
+                        )
+                    }
                 }
             }
             // Listed at every width: the page itself keeps the framed sleeve
@@ -1400,6 +1551,51 @@ fun SettingsScreen(
                     onClick = { AppSettings.setHideVolumeBar(!hideVolumeBar) },
                 )
             }
+            val keepScreenOnTitle = stringResource(R.string.keep_screen_on)
+            row(keepScreenOnTitle, "screen", "awake", "timeout", "player") {
+                SettingsRow(
+                    icon = SfIcons.SleepTimer,
+                    title = keepScreenOnTitle,
+                    subtitle = stringResource(R.string.keep_screen_on_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = keepScreenOn,
+                            onCheckedChange = AppSettings::setKeepScreenOn,
+                        )
+                    },
+                    onClick = { AppSettings.setKeepScreenOn(!keepScreenOn) },
+                )
+            }
+            val hidePlayerHandleTitle = stringResource(R.string.hide_player_handle)
+            row(hidePlayerHandleTitle, "handle", "pill", "player") {
+                SettingsRow(
+                    icon = SfIcons.DragHandle,
+                    title = hidePlayerHandleTitle,
+                    subtitle = stringResource(R.string.hide_player_handle_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = hidePlayerHandle,
+                            onCheckedChange = AppSettings::setHidePlayerHandle,
+                        )
+                    },
+                    onClick = { AppSettings.setHidePlayerHandle(!hidePlayerHandle) },
+                )
+            }
+            val hapticFeedbackTitle = stringResource(R.string.haptic_feedback)
+            row(hapticFeedbackTitle, "haptic", "vibration", "touch") {
+                SettingsRow(
+                    icon = SfIcons.SmartButton,
+                    title = hapticFeedbackTitle,
+                    subtitle = stringResource(R.string.haptic_feedback_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = hapticFeedback,
+                            onCheckedChange = AppSettings::setHapticFeedbackEnabled,
+                        )
+                    },
+                    onClick = { AppSettings.setHapticFeedbackEnabled(!hapticFeedback) },
+                )
+            }
             val hideStatusBarTitle = stringResource(R.string.hide_status_bar_in_player)
             row(hideStatusBarTitle, "status bar", "immersive", "fullscreen", "player") {
                 SettingsRow(
@@ -1538,8 +1734,8 @@ fun SettingsScreen(
         )
     }
 
-    // Deleting also turns Automix off: left on, its next analysis pass would
-    // simply download the model again.
+    // Deleting also turns Automix and Karaoke off: left on, they would simply
+    // download their models again.
     if (confirmDeleteAutomixModel) {
         AlertDialog(
             onDismissRequest = { confirmDeleteAutomixModel = false },
@@ -1548,7 +1744,7 @@ fun SettingsScreen(
                 Text(
                     stringResource(
                         R.string.automix_model_delete_warning,
-                        (AutomixModels.totalBytes / 1_000_000).toInt(),
+                        (AutomixModels.presentBytes / 1_000_000).toInt(),
                     ),
                 )
             },
@@ -1556,6 +1752,7 @@ fun SettingsScreen(
                 TextButton(onClick = {
                     confirmDeleteAutomixModel = false
                     AppSettings.setSmartFadeEnabled(false)
+                    AppSettings.karaokeEnabled.value = false
                     AutomixModels.delete()
                 }) {
                     Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
@@ -2769,7 +2966,7 @@ internal fun <T> ChoiceGroup(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(enabled = available) {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (HapticsSettings.enabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onSelect(option)
                     }
                     .alpha(if (available) 1f else 0.45f)
@@ -2802,5 +2999,24 @@ internal fun <T> ChoiceGroup(
                 }
             }
         }
+    }
+}
+
+/** One check this phone failed for Karaoke's stems, with what it measured and what it needs. */
+@Composable
+private fun karaokeShortfallText(shortfall: com.music.bitchord.playback.karaoke.KaraokeDevice.Shortfall): String {
+    val device = com.music.bitchord.playback.karaoke.KaraokeDevice
+    return when (shortfall) {
+        com.music.bitchord.playback.karaoke.KaraokeDevice.Shortfall.LowRamDevice ->
+            stringResource(R.string.karaoke_reason_low_ram)
+        is com.music.bitchord.playback.karaoke.KaraokeDevice.Shortfall.Memory ->
+            stringResource(R.string.karaoke_reason_memory, "%.1f".format(shortfall.bytes / 1e9), device.REQUIRED_MEMORY_GB)
+        is com.music.bitchord.playback.karaoke.KaraokeDevice.Shortfall.Cores ->
+            stringResource(R.string.karaoke_reason_cores, shortfall.count, device.REQUIRED_CORES)
+        com.music.bitchord.playback.karaoke.KaraokeDevice.Shortfall.Not64Bit ->
+            stringResource(R.string.karaoke_reason_32bit)
+        is com.music.bitchord.playback.karaoke.KaraokeDevice.Shortfall.TooSlow -> shortfall.speed?.let {
+            stringResource(R.string.karaoke_reason_too_slow, "%.2f".format(it), shortfall.threads, "%.1f".format(device.REQUIRED_SPEED))
+        } ?: stringResource(R.string.karaoke_reason_too_slow_untimed)
     }
 }

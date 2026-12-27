@@ -1,5 +1,14 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.material.icons.automirrored.rounded.ViewList
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.shape.RoundedCornerShape
+import org.jetbrains.compose.resources.pluralStringResource
+import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.ui.components.thumbnailBorder
+import com.music.bitchord.ui.components.contextClick
+import com.music.bitchord.ui.components.longPressMenuClickable
 import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Person
@@ -535,11 +544,13 @@ fun LibraryGridPage(
             sorted
         } else {
             sorted.copy(
-                items = sorted.items.filter {
-                    it.title.contains(needle, ignoreCase = true) || it.subtitle.contains(needle, ignoreCase = true)
-                },
+                items = sorted.items.filter { it.matchesLibraryQuery(needle) },
             )
         }
+    }
+    // One choice for all three pages; the grid stays the default.
+    var listView by androidx.compose.runtime.saveable.rememberSaveable {
+        androidx.compose.runtime.mutableStateOf(false)
     }
     val searchBar: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit = {
         item(key = "library-search", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
@@ -549,6 +560,13 @@ fun LibraryGridPage(
                 onSubmit = {},
                 placeholder = "search ${shelf.title.lowercase()}",
                 modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
+            )
+        }
+        item(key = "library-view", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+            LibraryViewRow(
+                count = sortedShelf.items.size,
+                listView = listView,
+                onToggle = { listView = !listView },
             )
         }
         if (needle.isNotEmpty() && sortedShelf.items.isEmpty()) {
@@ -562,6 +580,33 @@ fun LibraryGridPage(
             }
         }
     }
+    if (listView) {
+        val artists = shelf.layout == ShelfLayout.ARTISTS
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(1),
+            state = gridState,
+            contentPadding = contentPadding,
+            modifier = modifier.fillMaxSize().padding(horizontal = PAGE_GUTTER),
+        ) {
+            searchBar()
+            if (onNewPlaylist != null) {
+                item(key = "leading") {
+                    LibraryNewPlaylistRow(onClick = onNewPlaylist)
+                }
+            }
+            // Prefixed so no title can collide with the fixed rows above.
+            items(sortedShelf.items, key = { "item:" + (it.browseId ?: it.title) }) { item ->
+                LibraryListRow(
+                    item = item,
+                    round = artists,
+                    isPinned = item.browseId != null && item.browseId in pinnedPlaylists,
+                    onClick = { onItemClick(item) },
+                    onLongPress = { onItemLongPress(item) },
+                )
+            }
+        }
+        return
+    }
     if (shelf.layout == ShelfLayout.ARTISTS) {
         // Round pictures, three across, the artist's name under each.
         LazyVerticalGrid(
@@ -573,7 +618,7 @@ fun LibraryGridPage(
             modifier = modifier.fillMaxSize().padding(horizontal = PAGE_GUTTER),
         ) {
             searchBar()
-            items(sortedShelf.items, key = { it.browseId ?: it.title }) { item ->
+            items(sortedShelf.items, key = { "item:" + (it.browseId ?: it.title) }) { item ->
                 ArtistGridCard(item = item, onClick = { onItemClick(item) }, onLongPress = { onItemLongPress(item) })
             }
         }
@@ -601,7 +646,7 @@ fun LibraryGridPage(
                     )
                 }
             }
-            items(sortedShelf.items, key = { it.browseId ?: it.title }) { item ->
+            items(sortedShelf.items, key = { "item:" + (it.browseId ?: it.title) }) { item ->
                 ShelfCard(
                     item = item,
                     onClick = { onItemClick(item) },
@@ -613,6 +658,136 @@ fun LibraryGridPage(
         }
     }
 }
+
+/** Whether every word of [query] appears in the title or subtitle, ignoring case. */
+internal fun ShelfItem.matchesLibraryQuery(query: String): Boolean {
+    val words = query.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    val haystack = "$title $subtitle"
+    return words.all { haystack.contains(it, ignoreCase = true) }
+}
+
+/** The item count, with the switch between grid and list at the far end. */
+@Composable
+private fun LibraryViewRow(count: Int, listView: Boolean, onToggle: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = pluralStringResource(Res.plurals.library_item_count, count, count),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = onToggle) {
+            Icon(
+                imageVector = if (listView) Icons.Rounded.GridView else Icons.AutoMirrored.Rounded.ViewList,
+                contentDescription = stringResource(
+                    if (listView) Res.string.library_view_grid else Res.string.library_view_list,
+                ),
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+/** One list-view row: the artwork (round for an artist), the title and its subtitle. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun LibraryListRow(
+    item: ShelfItem,
+    round: Boolean,
+    isPinned: Boolean,
+    onClick: () -> Unit,
+    onLongPress: () -> Unit,
+) {
+    val shape = if (round) CircleShape else RoundedCornerShape(6.dp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .contextClick(onLongPress)
+            .padding(vertical = 6.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(LIBRARY_ROW_ART)
+                .clip(shape)
+                .thumbnailBorder(shape)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            if (round && item.thumbnailUrl == null) {
+                Icon(
+                    imageVector = Icons.Rounded.Person,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                AsyncImage(
+                    model = item.thumbnailUrl.artworkAt(LIBRARY_ROW_ART_PX),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val subtitle = localizeCardSubtitle(item.subtitle)
+            if (subtitle.isNotBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (isPinned) {
+            Icon(
+                imageVector = BitChordIcons.Pin,
+                contentDescription = stringResource(Res.string.pinned),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(14.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LibraryNewPlaylistRow(onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(LIBRARY_ROW_ART)
+                .clip(RoundedCornerShape(6.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            Icon(BitChordIcons.Plus, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = stringResource(Res.string.new_playlist),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+    }
+}
+
+private val LIBRARY_ROW_ART = 56.dp
+private const val LIBRARY_ROW_ART_PX = 226
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable

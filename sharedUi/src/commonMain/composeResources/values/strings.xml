@@ -16,6 +16,8 @@
     <string name="autoplay_off">autoplay off</string>
     <string name="autoplay_on">autoplay on</string>
     <string name="autoplay_queue_description">similar music, selected to play next</string>
+    <string name="automix_stopped_karaoke">automix: paused while karaoke is on</string>
+    <string name="automix_waiting_cool">automix: waiting for the phone to cool down</string>
     <string name="bit_depth">%1$d-bit</string>
     <string name="cancel">cancel</string>
     <string name="cast">cast</string>
@@ -129,6 +131,25 @@
     <string name="translating_lyrics_to">translating to %1$s…</string>
     <string name="up_next">up next</string>
     <string name="upgrading_quality">upgrading quality</string>
+    <string name="queue_shuffle">shuffle</string>
+    <string name="queue_repeat">repeat</string>
+    <string name="queue_continue_playing">continue playing</string>
+    <string name="queue_from_source">from %1$s</string>
+    <string name="queue_from_queue">from queue</string>
+    <string name="queue_from_autoplay">from autoplay</string>
+    <string name="queue_from_autoplay_repeat_all">from autoplay (queue is repeating, autoplay paused)</string>
+    <string name="queue_from_autoplay_repeat_one">from autoplay (track is repeating, skip for similar music)</string>
+    <string name="queue_is_empty">queue is empty</string>
+    <string name="karaoke_start">sing along: turn the vocals down</string>
+    <string name="karaoke_stop">stop singing along</string>
+    <string name="karaoke_preparing">getting the vocals ready</string>
+    <string name="karaoke_not_on_output">karaoke can’t change audio on this output</string>
+    <string name="karaoke_failed">karaoke couldn’t read this song</string>
+    <string name="karaoke_stem_vocals">vocals</string>
+    <string name="karaoke_stem_drums">drums</string>
+    <string name="karaoke_stem_bass">bass</string>
+    <string name="karaoke_stem_other">instruments</string>
+    <string name="karaoke_device_too_slow">karaoke needs a high-performance phone. this one isn’t fast enough to run it smoothly.</string>
     <string name="waiting">waiting</string>
     <string name="widget_next">next</string>
     <string name="widget_previous">previous</string>
@@ -291,4 +312,10 @@
     <string name="queue_download">download</string>
     <string name="queue_selection_remove">remove</string>
     <string name="queue_add_all_to_playlist">add all to playlist</string>
+    <string name="library_view_list">list view</string>
+    <string name="library_view_grid">grid view</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
 </resources>

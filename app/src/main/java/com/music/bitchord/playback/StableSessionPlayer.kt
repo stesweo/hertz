@@ -42,6 +42,11 @@ internal class StableSessionPlayer(
     @Volatile private var delegate: Player = initial
     @Volatile private var released = false
 
+    companion object {
+        /** The service's facade while it runs, for the phone's own UI in the same process. */
+        @Volatile var running: StableSessionPlayer? = null
+    }
+
     private val relay = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             invalidateState()
